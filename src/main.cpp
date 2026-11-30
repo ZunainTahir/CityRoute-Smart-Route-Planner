@@ -12,13 +12,16 @@ int main(int argc, char* argv[]) {
 
     Graph graph;
     OSMParser parser;
-    int loaded = parser.loadNodes(fileName, graph);
-    if (loaded < 0) {
+    int roads = parser.loadMap(fileName, graph);
+    if (roads < 0) {
         cout << "Could not open " << fileName << endl;
         return 1;
     }
 
     cout << "CityRoute - Smart Route Planner" << endl;
-    cout << "Loaded " << loaded << " nodes from " << fileName << endl;
+    cout << "Map file: " << fileName << endl;
+    cout << "Nodes: " << graph.getNodeCount() << endl;
+    cout << "Road segments: " << roads << endl;
+    cout << "Directed edges: " << graph.getEdgeCount() << endl;
     return 0;
 }
