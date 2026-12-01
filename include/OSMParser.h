@@ -14,6 +14,8 @@ struct WayInfo {
     string name;
     string oneway;
     string junction;
+    string access;
+    string motorVehicle;
 
     WayInfo() {
         clear();
@@ -25,6 +27,8 @@ struct WayInfo {
         name = "";
         oneway = "";
         junction = "";
+        access = "";
+        motorVehicle = "";
     }
 };
 
@@ -33,7 +37,9 @@ private:
     unordered_map<long long, int> roadNodes;
 
     string getAttribute(const string& line, const string& name) const;
+    string decodeEntities(const string& text) const;
     double speedForType(const string& highway) const;
+    bool canDrive(const WayInfo& way) const;
     bool isOneWay(const WayInfo& way) const;
     bool isReversed(const WayInfo& way) const;
     bool readNextWay(ifstream& file, WayInfo& way) const;
