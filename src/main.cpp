@@ -2,6 +2,7 @@
 #include <string>
 #include "Graph.h"
 #include "OSMParser.h"
+#include "MapStats.h"
 using namespace std;
 
 int main(int argc, char* argv[]) {
@@ -20,8 +21,8 @@ int main(int argc, char* argv[]) {
 
     cout << "CityRoute - Smart Route Planner" << endl;
     cout << "Map file: " << fileName << endl;
-    cout << "Nodes: " << graph.getNodeCount() << endl;
     cout << "Road segments: " << roads << endl;
-    cout << "Directed edges: " << graph.getEdgeCount() << endl;
+    MapStats stats = calculateStats(graph);
+    printStats(stats);
     return 0;
 }

@@ -2,6 +2,15 @@
 #include "Utils.h"
 #include <cstdlib>
 
+string replaceAll(string text, const string& from, const string& to) {
+    size_t pos = text.find(from);
+    while (pos != string::npos) {
+        text.replace(pos, from.length(), to);
+        pos = text.find(from, pos + to.length());
+    }
+    return text;
+}
+
 string OSMParser::getAttribute(const string& line, const string& name) const {
     string quotes = "\"'";
     for (int q = 0; q < 2; q++) {
@@ -17,6 +26,16 @@ string OSMParser::getAttribute(const string& line, const string& name) const {
         }
     }
     return "";
+}
+
+string OSMParser::decodeEntities(const string& text) const {
+    string result = text;
+    result = replaceAll(result, "&lt;", "<");
+    result = replaceAll(result, "&gt;", ">");
+    result = replaceAll(result, "&quot;", "\"");
+    result = replaceAll(result, "&apos;", "'");
+    result = replaceAll(result, "&amp;", "&");
+    return result;
 }
 
 double OSMParser::speedForType(const string& highway) const {
@@ -36,6 +55,16 @@ double OSMParser::speedForType(const string& highway) const {
     if (highway == "service") return 15;
     if (highway == "road") return 25;
     return 0;
+}
+
+bool OSMParser::canDrive(const WayInfo& way) const {
+    if (speedForType(way.highway) == 0) {
+        return false;
+    }
+    if (way.motorVehicle != "") {
+        return way.motorVehicle != "no" && way.motorVehicle != "private";
+    }
+    return way.access != "no" && way.access != "private";
 }
 
 bool OSMParser::isReversed(const WayInfo& way) const {
@@ -91,11 +120,15 @@ bool OSMParser::readNextWay(ifstream& file, WayInfo& way) const {
             if (key == "highway") {
                 way.highway = value;
             } else if (key == "name") {
-                way.name = value;
+                way.name = decodeEntities(value);
             } else if (key == "oneway") {
                 way.oneway = value;
             } else if (key == "junction") {
                 way.junction = value;
+            } else if (key == "access") {
+                way.access = value;
+            } else if (key == "motor_vehicle") {
+                way.motorVehicle = value;
             }
         } else if (line.find("</way>") != string::npos) {
             return true;
@@ -153,7 +186,7 @@ bool OSMParser::markRoadNodes(const string& filename) {
 
     WayInfo way;
     while (readNextWay(file, way)) {
-        if (speedForType(way.highway) == 0) {
+        if (!canDrive(way)) {
             continue;
         }
         for (int i = 0; i < way.refCount; i++) {
@@ -174,11 +207,11 @@ int OSMParser::addRoads(const string& filename, Graph& graph) {
     int added = 0;
     WayInfo way;
     while (readNextWay(file, way)) {
-        double speed = speedForType(way.highway);
-        if (speed == 0) {
+        if (!canDrive(way)) {
             continue;
         }
 
+        double speed = speedForType(way.highway);
         bool oneWay = isOneWay(way);
         bool reversed = isReversed(way);
         string roadName = way.name;
