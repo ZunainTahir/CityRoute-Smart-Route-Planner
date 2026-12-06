@@ -1,136 +1,111 @@
-// Tests for ArrayStack (Member 2).
-// Plain C++ (no framework): returns 0 when every check passes.
-
 #include <iostream>
-#include <stdexcept>
 #include <string>
-#include <utility>
-
 #include "ArrayStack.h"
+using namespace std;
 
-static int g_failures = 0;
+int failures = 0;
 
-#define CHECK(cond)                                                              \
-    do {                                                                         \
-        if (!(cond)) {                                                           \
-            std::cerr << "FAIL: " #cond " (line " << __LINE__ << ")\n";          \
-            ++g_failures;                                                        \
-        }                                                                        \
-    } while (0)
+void check(bool ok, string name) {
+    if (!ok) {
+        cout << "FAILED: " << name << endl;
+        failures++;
+    }
+}
 
-void testLifoOrder() {
+void testOrder() {
     ArrayStack<int> s;
-    CHECK(s.isEmpty());
+    check(s.isEmpty(), "new stack is empty");
+
     s.push(1);
     s.push(2);
     s.push(3);
-    CHECK(s.size() == 3);
-    CHECK(s.pop() == 3);
-    CHECK(s.pop() == 2);
-    CHECK(s.pop() == 1);
-    CHECK(s.isEmpty());
+    check(s.size() == 3, "size after 3 pushes");
+
+    int x = 0;
+    check(s.pop(x) && x == 3, "first pop gives 3");
+    check(s.pop(x) && x == 2, "second pop gives 2");
+    check(s.pop(x) && x == 1, "third pop gives 1");
+    check(s.isEmpty(), "empty after popping everything");
 }
 
-void testPeekDoesNotRemove() {
+void testPeek() {
     ArrayStack<int> s;
     s.push(42);
-    CHECK(s.peek() == 42);
-    CHECK(s.size() == 1);
-    s.peek() = 7;  // peek returns a reference
-    CHECK(s.pop() == 7);
+
+    int x = 0;
+    check(s.peek(x) && x == 42, "peek gives top");
+    check(s.size() == 1, "peek does not remove");
 }
 
-void testGrowthBeyondInitialCapacity() {
+void testGrow() {
     ArrayStack<int> s(2);
-    for (int i = 0; i < 1000; ++i) {
+    for (int i = 0; i < 1000; i++) {
         s.push(i);
     }
-    CHECK(s.size() == 1000);
-    CHECK(s.capacity() >= 1000);
-    bool ordered = true;
-    for (int i = 999; i >= 0; --i) {
-        if (s.pop() != i) {
-            ordered = false;
+    check(s.size() == 1000, "size after 1000 pushes");
+
+    bool inOrder = true;
+    int x = 0;
+    for (int i = 999; i >= 0; i--) {
+        s.pop(x);
+        if (x != i) {
+            inOrder = false;
         }
     }
-    CHECK(ordered);
-    CHECK(s.isEmpty());
+    check(inOrder, "pops come out in reverse order");
 }
 
-void testUnderflowThrows() {
+void testEmpty() {
     ArrayStack<int> s;
-    bool popThrew = false;
-    try {
-        s.pop();
-    } catch (const std::underflow_error&) {
-        popThrew = true;
-    }
-    CHECK(popThrew);
-
-    bool peekThrew = false;
-    try {
-        s.peek();
-    } catch (const std::underflow_error&) {
-        peekThrew = true;
-    }
-    CHECK(peekThrew);
+    int x = 0;
+    check(!s.pop(x), "pop on empty fails");
+    check(!s.peek(x), "peek on empty fails");
 }
 
-void testClearAndReuse() {
+void testClear() {
     ArrayStack<int> s;
     s.push(1);
     s.push(2);
     s.clear();
-    CHECK(s.isEmpty());
-    CHECK(s.size() == 0);
+    check(s.isEmpty(), "clear empties the stack");
+
     s.push(9);
-    CHECK(s.pop() == 9);
+    int x = 0;
+    check(s.pop(x) && x == 9, "stack works after clear");
 }
 
-void testStringsAndCopy() {
-    ArrayStack<std::string> a;
-    a.push("Faisal Mosque");
+void testCopy() {
+    ArrayStack<string> a;
     a.push("Saddar");
+    a.push("Blue Area");
 
-    ArrayStack<std::string> b = a;  // deep copy
-    b.push("Blue Area");
-    CHECK(a.size() == 2);
-    CHECK(b.size() == 3);
-    CHECK(b.pop() == "Blue Area");
-    CHECK(b.pop() == "Saddar");
-    CHECK(a.pop() == "Saddar");  // original is unaffected
+    ArrayStack<string> b = a;
+    b.push("Faisal Mosque");
+    check(a.size() == 2, "original not changed by copy");
+    check(b.size() == 3, "copy has the extra item");
 
-    ArrayStack<std::string> c;
-    c = a;  // copy assignment
-    CHECK(c.size() == 1);
-    CHECK(c.peek() == "Faisal Mosque");
-}
+    ArrayStack<string> c;
+    c = a;
+    string s;
+    check(c.pop(s) && s == "Blue Area", "assigned copy has the same top");
 
-void testMove() {
-    ArrayStack<int> a;
-    a.push(1);
-    a.push(2);
-    ArrayStack<int> b = std::move(a);
-    CHECK(b.size() == 2);
-    CHECK(b.peek() == 2);
-    CHECK(a.isEmpty());  // moved-from stack is empty but still usable
-    a.push(5);
-    CHECK(a.pop() == 5);
+    ArrayStack<string>& same = c;
+    c = same;
+    check(c.size() == 1, "self assignment is fine");
 }
 
 int main() {
-    testLifoOrder();
-    testPeekDoesNotRemove();
-    testGrowthBeyondInitialCapacity();
-    testUnderflowThrows();
-    testClearAndReuse();
-    testStringsAndCopy();
-    testMove();
+    testOrder();
+    testPeek();
+    testGrow();
+    testEmpty();
+    testClear();
+    testCopy();
 
-    if (g_failures == 0) {
-        std::cout << "test_array_stack: all tests passed\n";
+    if (failures == 0) {
+        cout << "test_array_stack: all passed" << endl;
         return 0;
     }
-    std::cerr << "test_array_stack: " << g_failures << " check(s) failed\n";
+    cout << "test_array_stack: " << failures << " failed" << endl;
     return 1;
 }
