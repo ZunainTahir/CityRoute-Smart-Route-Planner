@@ -1,0 +1,13 @@
+test,n,array_ms,linked_ms,linked_over_array
+Stack push then pop,100000,1.05,10.6,10.0952
+Stack push, push, pop,100000,1,10.25,10.25
+Queue enqueue then dequeue,100000,3.15,9.9,3.14286
+Queue enqueue, enqueue, dequeue,100000,3.9,20.8,5.33333
+Stack push then pop,1000000,5.6,150.8,26.9286
+Stack push, push, pop,1000000,12.8,111.6,8.71875
+Queue enqueue then dequeue,1000000,19.2,103.6,5.39583
+Queue enqueue, enqueue, dequeue,1000000,32.8,220,6.70732
+Stack push then pop,4000000,18,472,26.2222
+Stack push, push, pop,4000000,27,569,21.0741
+Queue enqueue then dequeue,4000000,95,472,4.96842
+Queue enqueue, enqueue, dequeue,4000000,110,727,6.60909
