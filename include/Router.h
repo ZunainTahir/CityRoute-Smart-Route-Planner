@@ -35,6 +35,9 @@ struct PathResult {
 class Router {
 private:
     const Graph* graph;
+    void buildPath(int* parent, int destination, PathResult& result) const;
+    double estimate(int node, int destination, Metric metric) const;
+    bool findPath(int source, int destination, PathResult& result, Metric metric, bool useEstimate) const;
 
 public:
     Router(const Graph& g);
