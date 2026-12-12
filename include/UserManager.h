@@ -1,5 +1,7 @@
 #pragma once
 #include <string>
+#include <fstream>
+#include <cstdlib>
 #include <unordered_map>
 using namespace std;
 
@@ -108,6 +110,32 @@ public:
         return &found->second;
     }
 
+    const User* login(const string& username, const string& password) const {
+        const User* user = findUser(username);
+        if (user == nullptr) {
+            return nullptr;
+        }
+        if (user->passwordHash != hashPassword(makeKey(username), password)) {
+            return nullptr;
+        }
+        return user;
+    }
+
+    bool removeUser(const string& username) {
+        return users.erase(makeKey(username)) > 0;
+    }
+
+    int listUsers(string names[], int maxCount) const {
+        int total = 0;
+        unordered_map<string, User>::const_iterator it = users.begin();
+        while (it != users.end() && total < maxCount) {
+            names[total] = it->second.username;
+            total++;
+            ++it;
+        }
+        return total;
+    }
+
     int getUserCount() const {
         return users.size();
     }
@@ -122,5 +150,67 @@ public:
             ++it;
         }
         return total;
+    }
+
+    bool saveToFile(const string& filename) const {
+        ofstream file(filename.c_str());
+        if (!file.is_open()) {
+            return false;
+        }
+        unordered_map<string, User>::const_iterator it = users.begin();
+        while (it != users.end()) {
+            file << it->second.username << "," << it->second.passwordHash << "," << it->second.role << endl;
+            ++it;
+        }
+        file.close();
+        return true;
+    }
+
+    int loadFromFile(const string& filename) {
+        ifstream file(filename.c_str());
+        if (!file.is_open()) {
+            return -1;
+        }
+
+        int loaded = 0;
+        string line;
+        while (getline(file, line)) {
+            size_t firstComma = line.find(',');
+            if (firstComma == string::npos) {
+                continue;
+            }
+            size_t secondComma = line.find(',', firstComma + 1);
+            if (secondComma == string::npos) {
+                continue;
+            }
+
+            string username = line.substr(0, firstComma);
+            string hashText = line.substr(firstComma + 1, secondComma - firstComma - 1);
+            string role = line.substr(secondComma + 1);
+            if (role.length() > 0 && role[role.length() - 1] == '\r') {
+                role = role.substr(0, role.length() - 1);
+            }
+
+            if (!validUsername(username) || hashText == "") {
+                continue;
+            }
+            if (role != ROLE_COMMUTER && role != ROLE_ADMIN) {
+                continue;
+            }
+            string key = makeKey(username);
+            if (users.find(key) != users.end()) {
+                continue;
+            }
+
+            User user;
+            user.username = username;
+            user.passwordHash = atoll(hashText.c_str());
+            user.role = role;
+            users[key] = user;
+            loaded++;
+        }
+
+        file.close();
+        return loaded;
     }
 };
