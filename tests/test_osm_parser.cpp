@@ -1,7 +1,6 @@
 #include <iostream>
 #include <fstream>
 #include <string>
-#include <cstdio>
 #include "Graph.h"
 #include "OSMParser.h"
 using namespace std;
@@ -65,7 +64,6 @@ void testSampleFile() {
     check(again == 0, "loading the same file again adds nothing");
     check(graph.getNodeCount() == 4, "still four nodes");
 
-    remove("test_small.osm");
 }
 
 void testMissingAndEmptyFile() {
@@ -77,7 +75,6 @@ void testMissingAndEmptyFile() {
     out.close();
     check(parser.loadNodes("test_empty.osm", graph) == 0, "empty file gives 0");
     check(graph.getNodeCount() == 0, "graph stays empty");
-    remove("test_empty.osm");
 }
 
 void testManyNodes() {
@@ -95,7 +92,6 @@ void testManyNodes() {
     check(parser.loadNodes("test_many.osm", graph) == 2500, "2500 nodes loaded");
     check(graph.getNodeCount() == 2500, "graph grew past its first size");
     check(graph.indexOfOsmId(5000000 + 2499 * 3) == 2499, "last node found by osm id");
-    remove("test_many.osm");
 }
 
 int main() {
