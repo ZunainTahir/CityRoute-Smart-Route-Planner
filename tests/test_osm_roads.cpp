@@ -1,7 +1,6 @@
 #include <iostream>
 #include <fstream>
 #include <string>
-#include <cstdio>
 #include "Graph.h"
 #include "OSMParser.h"
 #include "Utils.h"
@@ -133,7 +132,6 @@ void testNodesAndCounts() {
     check(graph.indexOfOsmId(5) == -1, "node on a footway only is not loaded");
     check(graph.indexOfOsmId(6) == -1, "node that is not on any way is not loaded");
     check(graph.indexOfOsmId(7) == -1, "unused node is not loaded");
-    remove("test_map.osm");
 }
 
 void testDirections() {
@@ -156,7 +154,6 @@ void testDirections() {
     check(findEdge(graph, n2, n4) != nullptr, "motorway is one way by default");
     check(findEdge(graph, n4, n2) == nullptr, "motorway has no way back");
     check(findEdge(graph, n1, n3) == nullptr, "no road between 1 and 3");
-    remove("test_map.osm");
 }
 
 void testWeightsAndNames() {
@@ -190,7 +187,6 @@ void testWeightsAndNames() {
     const Edge* motorway = findEdge(graph, n2, n4);
     check(motorway->roadName == "motorway", "road without a name uses its type");
     check(nearlyEqual(motorway->timeMin, motorway->distanceKm / 100 * 60), "motorway speed is 100 km/h");
-    remove("test_map.osm");
 }
 
 void testSpecialCases() {
@@ -247,7 +243,6 @@ void testSpecialCases() {
     check(findEdge(graph, n1, n3) != nullptr && findEdge(graph, n3, n1) != nullptr, "oneway=no beats the motorway default");
     check(findEdge(graph, n2, n2) == nullptr, "a segment from a node to itself is not added");
     check(graph.indexOfOsmId(4) != -1, "node 4 is on the roundabout");
-    remove("test_special.osm");
 }
 
 void testMissingFile() {
@@ -263,7 +258,6 @@ void testLoadNodesStillLoadsEverything() {
     OSMParser parser;
     check(parser.loadNodes("test_map.osm", graph) == 7, "loadNodes still loads all seven nodes");
     check(graph.getEdgeCount() == 0, "loadNodes adds no roads");
-    remove("test_map.osm");
 }
 
 int main() {

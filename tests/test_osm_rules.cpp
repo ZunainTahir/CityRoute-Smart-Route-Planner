@@ -1,7 +1,6 @@
 #include <iostream>
 #include <fstream>
 #include <string>
-#include <cstdio>
 #include "Graph.h"
 #include "OSMParser.h"
 using namespace std;
@@ -78,7 +77,6 @@ void testNames() {
     check(findEdge(graph, n2, n3)->roadName == "\"Mall\" Road", "&quot; becomes a quote");
     check(findEdge(graph, n3, n4)->roadName == "Tom &amp; Jerry", "an escaped ampersand is decoded only once");
     check(findEdge(graph, n4, n5)->roadName == "Plain Road", "a plain name stays the same");
-    remove("test_rules.osm");
 }
 
 void testAccessRules() {
@@ -99,7 +97,6 @@ void testAccessRules() {
     check(findEdge(graph, n[7], n[8]) == nullptr, "motor_vehicle=no is skipped");
     check(findEdge(graph, n[8], n[9]) != nullptr, "access=customers is allowed");
     check(findEdge(graph, n[9], n[10]) != nullptr, "access=destination is allowed");
-    remove("test_rules.osm");
 }
 
 int main() {
