@@ -1,20 +1,10 @@
 cmake_minimum_required(VERSION 3.10)
 project(CityRoute LANGUAGES CXX)
 
-# ---------------------------------------------------------------------------
-# CityRoute - Smart Route Planner  (CS-214 DSA project)
-# Owner: Member 1
-#
-# Rules of this build file (so nobody needs to edit it for new files):
-#   * every .cpp inside src/ (except src/main.cpp) goes into one core library
-#   * every tests/test_*.cpp becomes its own test program, run with ctest
-# ---------------------------------------------------------------------------
-
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Benchmarks only make sense with optimisation, so default to Release.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
@@ -27,7 +17,6 @@ endif()
 
 include_directories(${CMAKE_SOURCE_DIR}/include)
 
-# ---- core library: all of src/ except main.cpp ----------------------------
 file(GLOB_RECURSE CORE_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.cpp)
 list(FILTER CORE_SOURCES EXCLUDE REGEX ".*/src/main\\.cpp$")
 
@@ -38,13 +27,11 @@ if(CORE_SOURCES)
   set(HAS_CORE TRUE)
 endif()
 
-# ---- main program ----------------------------------------------------------
 add_executable(cityroute src/main.cpp)
 if(HAS_CORE)
   target_link_libraries(cityroute PRIVATE cityroute_core)
 endif()
 
-# ---- tests: one program per tests/test_*.cpp -------------------------------
 enable_testing()
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/test_*.cpp)
 foreach(test_src ${TEST_SOURCES})
