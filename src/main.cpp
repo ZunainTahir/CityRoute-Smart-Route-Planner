@@ -1,57 +1,15 @@
 #include <iostream>
 #include <string>
-#include <cstdlib>
-#include "Graph.h"
-#include "OSMParser.h"
+#include "Navigator.h"
 #include "MapStats.h"
-#include "MainNetwork.h"
-#include "KDTree.h"
-#include "Router.h"
 using namespace std;
 
-const Edge* findRoad(const Graph& graph, int from, int to) {
-    const Edge* best = nullptr;
-    EdgeNode* p = graph.getNeighbors(from)->getHead();
-    while (p != nullptr) {
-        if (p->data.to == to && !p->data.blocked) {
-            if (best == nullptr || p->data.distanceKm < best->distanceKm) {
-                best = &p->data;
-            }
-        }
-        p = p->next;
+void printMatches(string label, PlaceMatch matches[], int count) {
+    cout << label << endl;
+    for (int i = 0; i < count; i++) {
+        cout << "  " << i + 1 << ". " << matches[i].name << " (node " << matches[i].node
+             << ", " << matches[i].distanceKm << " km from the map centre)" << endl;
     }
-    return best;
-}
-
-void printRoute(const Graph& graph, const PathResult& route) {
-    string currentRoad = "";
-    double roadKm = 0;
-    for (int i = 0; i + 1 < route.nodeCount; i++) {
-        const Edge* road = findRoad(graph, route.nodes[i], route.nodes[i + 1]);
-        if (road == nullptr) {
-            continue;
-        }
-        if (road->roadName != currentRoad) {
-            if (currentRoad != "") {
-                cout << "  " << currentRoad << " for " << roadKm << " km" << endl;
-            }
-            currentRoad = road->roadName;
-            roadKm = 0;
-        }
-        roadKm = roadKm + road->distanceKm;
-    }
-    if (currentRoad != "") {
-        cout << "  " << currentRoad << " for " << roadKm << " km" << endl;
-    }
-}
-
-void printPlace(const Graph& graph, string label, int index) {
-    const Node* node = graph.getNode(index);
-    cout << label << " node " << index;
-    if (node != nullptr) {
-        cout << " (" << node->lat << ", " << node->lon << ")";
-    }
-    cout << endl;
 }
 
 int main(int argc, char* argv[]) {
@@ -60,87 +18,66 @@ int main(int argc, char* argv[]) {
         fileName = argv[1];
     }
 
-    Graph graph;
-    OSMParser parser;
-    int roads = parser.loadMap(fileName, graph);
-    if (roads < 0) {
+    Navigator navigator;
+    if (!navigator.loadMap(fileName)) {
         cout << "Could not open " << fileName << endl;
         return 1;
     }
 
+    cout.setf(ios::fixed);
+    cout.precision(2);
     cout << "CityRoute - Smart Route Planner" << endl;
     cout << "Map file: " << fileName << endl;
-    cout << "Road segments: " << roads << endl;
-    MapStats stats = calculateStats(graph);
-    printStats(stats);
-
-    MainNetwork network(graph);
-    cout << endl;
-    cout.precision(1);
-    cout << "Main road network: " << network.size() << " of " << graph.getNodeCount() << " nodes";
-    if (graph.getNodeCount() > 0) {
-        cout << " (" << network.size() * 100.0 / graph.getNodeCount() << "%)";
-    }
-    cout << endl;
-
-    KDTree tree;
-    int* insideNodes = new int[network.size()];
-    int insideCount = 0;
-    for (int i = 0; i < graph.getNodeCount(); i++) {
-        if (network.contains(i)) {
-            insideNodes[insideCount] = i;
-            insideCount++;
-        }
-    }
-    tree.buildFrom(graph, insideNodes, insideCount);
-    delete[] insideNodes;
+    MapStats stats = calculateStats(navigator.getGraph());
+    cout << "Nodes: " << stats.nodeCount << endl;
+    cout << "Directed edges: " << stats.edgeCount << endl;
+    cout << "Main road network: " << navigator.getMainNetworkSize() << " nodes" << endl;
+    cout << "Named roads you can search for: " << navigator.getPlaceCount() << endl;
 
     double centreLat = (stats.minLat + stats.maxLat) / 2;
     double centreLon = (stats.minLon + stats.maxLon) / 2;
-    double distanceKm = 0;
-    int nearestNode = tree.nearest(centreLat, centreLon, &distanceKm);
+    double metres = 0;
+    int centreNode = navigator.nearestNode(centreLat, centreLon, &metres);
     cout.precision(0);
-    cout << "Nearest road node to the centre of the map: node " << nearestNode
-         << ", " << distanceKm * 1000 << " m away" << endl;
+    cout << "Nearest road node to the map centre: node " << centreNode << ", " << metres * 1000 << " m away" << endl;
+    cout.precision(2);
 
-    int from = network.firstNode();
-    int to = network.lastNode();
-    if (argc > 3) {
-        from = atoi(argv[2]);
-        to = atoi(argv[3]);
-    }
-
-    cout << endl;
-    cout.precision(5);
-    printPlace(graph, "From", from);
-    printPlace(graph, "To", to);
-
-    Router router(graph);
-    PathResult route;
-    if (!router.dijkstra(from, to, route)) {
-        cout << "No route found between these two nodes" << endl;
+    PlaceMatch matches[10];
+    if (argc < 4) {
+        int found = navigator.searchPlaces("", centreLat, centreLon, matches, 10);
+        printMatches("Some roads near the centre to try (run again with two road names):", matches, found);
         return 0;
     }
 
-    cout.precision(2);
-    cout << "Distance: " << route.totalDistanceKm << " km" << endl;
-    cout << "Time: " << route.totalTimeMin << " min" << endl;
-    cout << "Nodes on the path: " << route.nodeCount << endl;
-    cout << "Nodes settled by Dijkstra: " << route.nodesVisited << endl;
-
-    PathResult guided;
-    if (router.aStar(from, to, guided)) {
-        cout << "Nodes settled by A*: " << guided.nodesVisited
-             << " (same distance: " << guided.totalDistanceKm << " km)" << endl;
+    PlaceMatch first[5];
+    PlaceMatch second[5];
+    int firstCount = navigator.searchPlaces(argv[2], centreLat, centreLon, first, 5);
+    int secondCount = navigator.searchPlaces(argv[3], centreLat, centreLon, second, 5);
+    cout << endl;
+    printMatches(string("Matches for '") + argv[2] + "':", first, firstCount);
+    printMatches(string("Matches for '") + argv[3] + "':", second, secondCount);
+    if (firstCount == 0 || secondCount == 0) {
+        cout << "No road found for one of the names" << endl;
+        return 0;
     }
 
-    cout << "Roads to follow:" << endl;
-    printRoute(graph, route);
+    PathResult route;
+    if (!navigator.route(first[0].node, second[0].node, route)) {
+        cout << "No route found between " << first[0].name << " and " << second[0].name << endl;
+        return 0;
+    }
 
-    PathResult fewest;
-    if (router.bfs(from, to, fewest)) {
-        cout << "Fewest road segments: " << fewest.nodeCount - 1 << " segments, "
-             << fewest.totalDistanceKm << " km" << endl;
+    cout << endl;
+    cout << "Route from " << first[0].name << " to " << second[0].name << endl;
+    cout << "Distance: " << route.totalDistanceKm << " km" << endl;
+    cout << "Time: " << route.totalTimeMin << " min" << endl;
+    cout << "Nodes settled by A*: " << route.nodesVisited << endl;
+    cout << "Roads to follow:" << endl;
+
+    RouteStep steps[200];
+    int stepCount = navigator.getRouteSteps(route, steps, 200);
+    for (int i = 0; i < stepCount; i++) {
+        cout << "  " << steps[i].road << " for " << steps[i].km << " km" << endl;
     }
     return 0;
 }
