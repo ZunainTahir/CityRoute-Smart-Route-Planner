@@ -6,7 +6,6 @@
 using namespace std;
 
 const int MAX_STOPS = 8;
-const double NO_ROUTE = 1e18;
 
 const int ACTION_ADD = 1;
 const int ACTION_REMOVE = 2;
@@ -23,82 +22,82 @@ struct Stop {
     }
 };
 
-struct Action {
+struct PlannerAction {
     int type;
-    int index;
-    int toIndex;
+    int first;
+    int second;
     Stop stop;
-    Stop before[MAX_STOPS];
-    int beforeCount;
+    Stop oldOrder[MAX_STOPS];
+    int oldCount;
 
-    Action() {
+    PlannerAction() {
         type = 0;
-        index = 0;
-        toIndex = 0;
-        beforeCount = 0;
+        first = 0;
+        second = 0;
+        oldCount = 0;
     }
 };
 
 class TripPlanner {
 private:
     DoublyLinkedList<Stop> stops;
-    LinkedStack<Action> undoStack;
+    LinkedStack<PlannerAction> history;
 
-    double matrix[MAX_STOPS][MAX_STOPS];
-    int current[MAX_STOPS];
-    int best[MAX_STOPS];
-    bool used[MAX_STOPS];
-    double bestLength;
-    int searchCount;
-    bool searchReturns;
-
-    void permute(int position, double lengthSoFar) {
-        if (position == searchCount) {
-            double total = lengthSoFar;
-            if (searchReturns) {
-                double back = matrix[current[searchCount - 1]][0];
-                if (back >= NO_ROUTE) {
-                    return;
-                }
-                total = total + back;
+    static void search(double table[MAX_STOPS][MAX_STOPS], int count, bool returnToStart,
+                       int depth, int current, double length, bool used[], int path[],
+                       int best[], double& bestLength) {
+        if (length >= bestLength || depth > MAX_STOPS || count > MAX_STOPS) {
+            return;
+        }
+        if (depth == count) {
+            double total = length;
+            if (returnToStart) {
+                total = total + table[current][0];
             }
             if (total < bestLength) {
                 bestLength = total;
-                for (int i = 0; i < searchCount; i++) {
-                    best[i] = current[i];
+                for (int i = 0; i < count; i++) {
+                    best[i] = path[i];
                 }
             }
             return;
         }
-
-        for (int candidate = 1; candidate < searchCount; candidate++) {
-            if (used[candidate]) {
-                continue;
+        for (int next = 1; next < count && depth < MAX_STOPS; next++) {
+            if (!used[next]) {
+                used[next] = true;
+                path[depth] = next;
+                search(table, count, returnToStart, depth + 1, next, length + table[current][next],
+                       used, path, best, bestLength);
+                used[next] = false;
             }
-            double step = matrix[current[position - 1]][candidate];
-            if (step >= NO_ROUTE) {
-                continue;
-            }
-            double newLength = lengthSoFar + step;
-            if (newLength >= bestLength) {
-                continue;
-            }
-            used[candidate] = true;
-            current[position] = candidate;
-            permute(position + 1, newLength);
-            used[candidate] = false;
         }
     }
 
-    void rememberOrder(Action& action) {
-        int count = stops.size();
-        action.beforeCount = count;
-        for (int i = 0; i < count; i++) {
-            action.before[i] = *stops.at(i);
+    void saveOrder(PlannerAction& action) const {
+        action.oldCount = stops.size();
+        for (int i = 0; i < action.oldCount; i++) {
+            action.oldOrder[i] = *stops.at(i);
         }
     }
 
 public:
+    int size() const {
+        return stops.size();
+    }
+
+    bool getStop(int index, Stop& stop) const {
+        Stop* found = stops.at(index);
+        if (found == nullptr) {
+            return false;
+        }
+        stop = *found;
+        return true;
+    }
+
+    bool canUndo() const {
+        return !history.isEmpty();
+    }
+
     bool addStop(const string& name, int node) {
         if (stops.size() >= MAX_STOPS) {
             return false;
@@ -107,25 +106,24 @@ public:
         stop.name = name;
         stop.node = node;
         stops.pushBack(stop);
-
-        Action action;
+        PlannerAction action;
         action.type = ACTION_ADD;
-        action.index = stops.size() - 1;
-        undoStack.push(action);
+        action.first = stops.size() - 1;
+        history.push(action);
         return true;
     }
 
     bool removeStop(int index) {
-        Stop* stop = stops.at(index);
-        if (stop == nullptr) {
+        Stop* found = stops.at(index);
+        if (found == nullptr) {
             return false;
         }
-        Action action;
+        PlannerAction action;
         action.type = ACTION_REMOVE;
-        action.index = index;
-        action.stop = *stop;
+        action.first = index;
+        action.stop = *found;
         stops.removeAt(index);
-        undoStack.push(action);
+        history.push(action);
         return true;
     }
 
@@ -137,85 +135,54 @@ public:
             return true;
         }
         stops.moveItem(from, to);
-
-        Action action;
+        PlannerAction action;
         action.type = ACTION_MOVE;
-        action.index = from;
-        action.toIndex = to;
-        undoStack.push(action);
+        action.first = from;
+        action.second = to;
+        history.push(action);
         return true;
     }
 
     bool undo() {
-        Action action;
-        if (!undoStack.pop(action)) {
+        PlannerAction action;
+        if (!history.pop(action)) {
             return false;
         }
-
         if (action.type == ACTION_ADD) {
-            stops.removeAt(action.index);
+            stops.removeAt(action.first);
         } else if (action.type == ACTION_REMOVE) {
-            stops.insertAt(action.index, action.stop);
+            stops.insertAt(action.first, action.stop);
         } else if (action.type == ACTION_MOVE) {
-            stops.moveItem(action.toIndex, action.index);
+            stops.moveItem(action.second, action.first);
         } else if (action.type == ACTION_REORDER) {
             stops.clear();
-            for (int i = 0; i < action.beforeCount; i++) {
-                stops.pushBack(action.before[i]);
+            for (int i = 0; i < action.oldCount; i++) {
+                stops.pushBack(action.oldOrder[i]);
             }
         }
         return true;
     }
 
-    void clearStops() {
+    void clear() {
         stops.clear();
-        undoStack.clear();
+        history.clear();
     }
 
-    int getStopCount() const {
-        return stops.size();
-    }
-
-    int getUndoCount() const {
-        return undoStack.size();
-    }
-
-    const Stop* getStop(int index) const {
-        return stops.at(index);
-    }
-
-    bool bestOrderFor(const double distances[MAX_STOPS][MAX_STOPS], int count, bool returnToStart,
-                      int resultOrder[], double& length) {
-        if (count < 1 || count > MAX_STOPS) {
-            return false;
-        }
-        if (count == 1) {
-            resultOrder[0] = 0;
-            length = 0;
-            return true;
-        }
-
+    bool buildTable(const Router& router, double table[MAX_STOPS][MAX_STOPS]) const {
+        int count = stops.size();
         for (int i = 0; i < count; i++) {
             for (int j = 0; j < count; j++) {
-                matrix[i][j] = distances[i][j];
+                if (i == j) {
+                    table[i][j] = 0;
+                } else {
+                    double km = router.shortestDistanceKm(stops.at(i)->node, stops.at(j)->node);
+                    if (km < 0) {
+                        return false;
+                    }
+                    table[i][j] = km;
+                }
             }
-            used[i] = false;
-            best[i] = i;
         }
-        searchCount = count;
-        searchReturns = returnToStart;
-        current[0] = 0;
-        used[0] = true;
-        bestLength = NO_ROUTE;
-
-        permute(1, 0);
-        if (bestLength >= NO_ROUTE) {
-            return false;
-        }
-        for (int i = 0; i < count; i++) {
-            resultOrder[i] = best[i];
-        }
-        length = bestLength;
         return true;
     }
 
@@ -226,61 +193,65 @@ public:
         }
         double total = 0;
         for (int i = 0; i + 1 < count; i++) {
-            double d = router.shortestDistanceKm(stops.at(i)->node, stops.at(i + 1)->node);
-            if (d < 0) {
+            double km = router.shortestDistanceKm(stops.at(i)->node, stops.at(i + 1)->node);
+            if (km < 0) {
                 return -1;
             }
-            total = total + d;
+            total = total + km;
         }
         if (returnToStart) {
-            double d = router.shortestDistanceKm(stops.at(count - 1)->node, stops.at(0)->node);
-            if (d < 0) {
+            double km = router.shortestDistanceKm(stops.at(count - 1)->node, stops.at(0)->node);
+            if (km < 0) {
                 return -1;
             }
-            total = total + d;
+            total = total + km;
         }
         return total;
     }
 
-    bool optimize(const Router& router, bool returnToStart, double& totalKm) {
+    static double bestOrderFor(double table[MAX_STOPS][MAX_STOPS], int count, bool returnToStart, int order[]) {
+        if (count < 1 || count > MAX_STOPS) {
+            return -1;
+        }
+        bool used[MAX_STOPS];
+        int path[MAX_STOPS];
+        for (int i = 0; i < MAX_STOPS; i++) {
+            used[i] = false;
+            path[i] = 0;
+            order[i] = i;
+        }
+        used[0] = true;
+        path[0] = 0;
+        double bestLength = 1e18;
+        search(table, count, returnToStart, 1, 0, 0, used, path, order, bestLength);
+        return bestLength;
+    }
+
+    bool optimize(const Router& router, bool returnToStart, double& km) {
         int count = stops.size();
-        if (count < 2) {
+        if (count < 3) {
             return false;
         }
-
-        double distances[MAX_STOPS][MAX_STOPS];
-        for (int i = 0; i < count; i++) {
-            for (int j = 0; j < count; j++) {
-                if (i == j) {
-                    distances[i][j] = 0;
-                } else {
-                    double d = router.shortestDistanceKm(stops.at(i)->node, stops.at(j)->node);
-                    if (d < 0) {
-                        distances[i][j] = NO_ROUTE;
-                    } else {
-                        distances[i][j] = d;
-                    }
-                }
-            }
+        double table[MAX_STOPS][MAX_STOPS];
+        if (!buildTable(router, table)) {
+            return false;
         }
-
         int order[MAX_STOPS];
-        double length = 0;
-        if (!bestOrderFor(distances, count, returnToStart, order, length)) {
-            return false;
-        }
+        km = bestOrderFor(table, count, returnToStart, order);
 
-        Action action;
+        PlannerAction action;
         action.type = ACTION_REORDER;
-        rememberOrder(action);
-        undoStack.push(action);
+        saveOrder(action);
 
-        DoublyLinkedList<Stop> reordered;
+        Stop copy[MAX_STOPS];
         for (int i = 0; i < count; i++) {
-            reordered.pushBack(*stops.at(order[i]));
+            copy[i] = *stops.at(order[i]);
         }
-        stops = reordered;
-        totalKm = length;
+        stops.clear();
+        for (int i = 0; i < count; i++) {
+            stops.pushBack(copy[i]);
+        }
+        history.push(action);
         return true;
     }
 };

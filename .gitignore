@@ -72,3 +72,9 @@ cmake-build-*/
 .vscode/
 .idea/
 data/*.bin
+data/users.txt
+data/trips.txt
+test_*.osm
+test_*.txt
+
+route.geojson

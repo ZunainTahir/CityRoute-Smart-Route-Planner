@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CityRoute Viewer</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+body { margin: 0; font-family: Arial, sans-serif; }
+#bar { padding: 10px; background: #1f3a5f; color: white; }
+#info { margin-left: 15px; }
+#map { height: calc(100vh - 48px); }
+</style>
+</head>
+<body>
+<div id="bar">
+CityRoute - choose route.geojson: <input type="file" id="file" accept=".geojson,.json">
+<span id="info"></span>
+</div>
+<div id="map"></div>
+<script>
+var map = L.map('map').setView([33.63, 73.07], 12);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+var layer = null;
+var colors = ['#d62828', '#1d7874', '#f77f00', '#6a4c93', '#2a9d8f', '#e76f51', '#264653', '#8338ec'];
+document.getElementById('file').addEventListener('change', function (event) {
+    var file = event.target.files[0];
+    if (!file) { return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+        var data = JSON.parse(reader.result);
+        if (layer) { map.removeLayer(layer); }
+        var index = 0;
+        var km = 0;
+        var min = 0;
+        layer = L.geoJSON(data, {
+            style: function () { return { color: colors[(index++) % colors.length], weight: 5 }; },
+            onEachFeature: function (feature, item) {
+                km += feature.properties.km;
+                min += feature.properties.min;
+                item.bindPopup(feature.properties.name + '<br>' + feature.properties.km.toFixed(2) + ' km, ' + feature.properties.min.toFixed(1) + ' min');
+                var points = feature.geometry.coordinates;
+                L.marker([points[0][1], points[0][0]]).addTo(map).bindPopup('Start: ' + feature.properties.name);
+                var last = points[points.length - 1];
+                L.circleMarker([last[1], last[0]], { radius: 7, color: '#000' }).addTo(map);
+            }
+        }).addTo(map);
+        map.fitBounds(layer.getBounds());
+        document.getElementById('info').textContent = km.toFixed(2) + ' km, ' + min.toFixed(1) + ' min';
+    };
+    reader.readAsText(file);
+});
+</script>
+</body>
+</html>
