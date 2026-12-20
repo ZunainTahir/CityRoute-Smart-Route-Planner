@@ -7,7 +7,7 @@ Short rules so the two of us can work in parallel without breaking each other.
 | Member | Owns |
 |---|---|
 | Zunain | Utils (Haversine), Graph, OSM parser, MinHeap, Router (Dijkstra, A*, BFS, DFS, road closures), KDTree, Trie, MergeSort, algorithm benchmarks, routing integration |
-| Member 2 | ArrayStack, LinkedStack, SinglyLinkedList, DoublyLinkedList, ArrayQueue, LinkedQueue, user accounts and roles, trip history, trip planner, menu system, README and report |
+| Aimal | ArrayStack, LinkedStack, SinglyLinkedList, DoublyLinkedList, ArrayQueue, LinkedQueue, user accounts and roles, trip history, trip planner, menu system, README and report |
 
 You write and test your own modules. Changing the other person's file? Tell them first.
 
